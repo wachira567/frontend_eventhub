@@ -21,7 +21,7 @@ const HeroSection = () => {
       {/* Background Image */}
       <div className="absolute inset-0">
         <img
-          src="/images/hero-bg.jpg"
+          src="https://res.cloudinary.com/dtbe44muv/image/upload/v1770061707/hero-bg_lfe8zy.jpg"
           alt="Event crowd"
           className="w-full h-full object-cover"
         />

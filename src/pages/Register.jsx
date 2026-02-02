@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
-import { Eye, EyeOff, Mail, Lock, User, Phone, Ticket, Check } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, Phone, Ticket, Check, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
-import { loginSuccess } from '../store/slices/authSlice';
+import { API_BASE_URL } from '../utils/constants';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -17,7 +17,7 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const dispatch = useDispatch();
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -29,28 +29,95 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match');
+      toast.error('Passwords do not match');
       return;
     }
+
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters');
+      return;
+    }
+
     setLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      dispatch(
-        loginSuccess({
-          user: {
-            id: 1,
-            name: formData.fullName,
-            email: formData.email,
-            role: formData.role,
-          },
-          token: 'mock-jwt-token',
-        })
-      );
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.fullName,
+          email: formData.email,
+          phone: formData.phone,
+          password: formData.password,
+          role: formData.role,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (data.error?.includes('already registered')) {
+          toast.error('Account exists', {
+            description: data.error,
+            action: {
+              label: 'Log In',
+              onClick: () => navigate('/login'),
+            },
+            duration: 8000,
+          });
+        } else {
+          toast.error('Registration failed', {
+            description: data.error || 'Something went wrong. Please try again.',
+          });
+        }
+        return;
+      }
+
+      // Registration successful - show verification message
+      setRegistrationSuccess(true);
+      toast.success('Account created!', {
+        description: 'Please check your email to verify your account.',
+      });
+    } catch (error) {
+      console.error('Registration error:', error);
+      toast.error('Network error', {
+        description: 'Unable to connect to the server. Please try again later.',
+      });
+    } finally {
       setLoading(false);
-      navigate('/');
-    }, 1000);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/resend-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: formData.email }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast.success('Verification email sent!', {
+          description: 'Please check your inbox and spam folder.',
+        });
+      } else {
+        toast.error('Failed to resend', {
+          description: data.error || 'Please try again later.',
+        });
+      }
+    } catch (error) {
+      toast.error('Network error', {
+        description: 'Unable to send verification email. Please try again.',
+      });
+    }
   };
 
   const passwordStrength = (password) => {
@@ -66,6 +133,50 @@ const Register = () => {
   const strengthLabels = ['Weak', 'Fair', 'Good', 'Strong'];
   const strengthColors = ['bg-red-500', 'bg-yellow-500', 'bg-blue-500', 'bg-green-500'];
 
+  // Show verification pending screen after successful registration
+  if (registrationSuccess) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full">
+          <div className="text-center mb-8">
+            <Link to="/" className="inline-flex items-center gap-2">
+              <div className="w-12 h-12 bg-[#F05537] rounded-xl flex items-center justify-center">
+                <Ticket className="w-7 h-7 text-white" />
+              </div>
+              <span className="text-2xl font-bold text-[#1E0A3C]">EventHub</span>
+            </Link>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm p-8 text-center">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Mail className="w-8 h-8 text-green-600" />
+            </div>
+            <h2 className="text-2xl font-bold text-[#1E0A3C] mb-4">Verify Your Email</h2>
+            <p className="text-[#6F7287] mb-6">
+              We've sent a verification email to <strong>{formData.email}</strong>.
+              Please check your inbox and click the verification link to complete your registration.
+            </p>
+            <div className="space-y-4">
+              <Button
+                onClick={handleResendVerification}
+                variant="outline"
+                className="w-full"
+              >
+                Resend Verification Email
+              </Button>
+              <p className="text-sm text-[#6F7287]">
+                Already verified?{' '}
+                <Link to="/login" className="text-[#F05537] hover:text-[#D94E32] font-medium">
+                  Log in
+                </Link>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
@@ -75,7 +186,7 @@ const Register = () => {
             <div className="w-12 h-12 bg-[#F05537] rounded-xl flex items-center justify-center">
               <Ticket className="w-7 h-7 text-white" />
             </div>
-            <span className="text-2xl font-bold text-[#1E0A3C]">EventTickr</span>
+            <span className="text-2xl font-bold text-[#1E0A3C]">EventHub</span>
           </Link>
           <h2 className="mt-6 text-3xl font-bold text-[#1E0A3C]">Create your account</h2>
           <p className="mt-2 text-[#6F7287]">Join thousands of event enthusiasts</p>
@@ -257,7 +368,14 @@ const Register = () => {
               disabled={loading || !agreeTerms}
               className="w-full bg-[#F05537] hover:bg-[#D94E32] text-white py-3 h-auto text-lg font-semibold disabled:opacity-50"
             >
-              {loading ? 'Creating account...' : 'Create Account'}
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Creating account...
+                </span>
+              ) : (
+                'Create Account'
+              )}
             </Button>
           </form>
         </div>

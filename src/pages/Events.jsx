@@ -2,161 +2,19 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Filter, MapPin, Calendar, X } from 'lucide-react';
 import EventCard from '../components/events/EventCard';
+import TicketPurchaseModal from '../components/tickets/TicketPurchaseModal';
 import { Button } from '../components/ui/button';
-import { CATEGORIES } from '../utils/constants';
-
-// Extended mock events
-const allEvents = [
-  {
-    id: 1,
-    title: 'Soulful Jazz Night: Live Saxophone Performance',
-    date: '2026-02-15T19:00:00',
-    location: 'Carnivore Restaurant, Nairobi',
-    price: 2500,
-    image: '/images/events/event-1.jpg',
-    organizer: 'Jazz Kenya',
-    ticketsSold: 180,
-    totalTickets: 200,
-    category: 'music',
-  },
-  {
-    id: 2,
-    title: 'Tech Summit 2026: Future of AI in Africa',
-    date: '2026-02-20T09:00:00',
-    location: 'Sarit Centre, Nairobi',
-    price: 5000,
-    image: '/images/events/event-2.jpg',
-    organizer: 'Tech Africa',
-    ticketsSold: 350,
-    totalTickets: 400,
-    category: 'business',
-  },
-  {
-    id: 3,
-    title: 'Nairobi Food Festival: Taste of East Africa',
-    date: '2026-02-25T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    price: 1500,
-    image: '/images/events/event-3.jpg',
-    organizer: 'Foodies Kenya',
-    ticketsSold: 450,
-    totalTickets: 500,
-    category: 'food',
-  },
-  {
-    id: 4,
-    title: 'Sunset Yoga & Meditation Retreat',
-    date: '2026-02-18T17:30:00',
-    location: 'Karura Forest, Nairobi',
-    price: 1000,
-    image: '/images/events/event-4.jpg',
-    organizer: 'Wellness Hub',
-    ticketsSold: 45,
-    totalTickets: 60,
-    category: 'hobbies',
-  },
-  {
-    id: 5,
-    title: 'Contemporary Art Exhibition: African Voices',
-    date: '2026-03-01T10:00:00',
-    location: 'GoDown Arts Centre, Nairobi',
-    price: 500,
-    image: '/images/events/event-5.jpg',
-    organizer: 'Art Collective',
-    ticketsSold: 120,
-    totalTickets: 300,
-    category: 'arts',
-  },
-  {
-    id: 6,
-    title: 'Nairobi Marathon 2026: Run for Charity',
-    date: '2026-03-08T06:00:00',
-    location: 'Nyayo Stadium, Nairobi',
-    price: 2000,
-    image: '/images/events/event-6.jpg',
-    organizer: 'Athletics Kenya',
-    ticketsSold: 2800,
-    totalTickets: 5000,
-    category: 'hobbies',
-  },
-  {
-    id: 7,
-    title: 'Business Networking Mixer: Entrepreneurs Unite',
-    date: '2026-02-22T18:00:00',
-    location: 'Villa Rosa Kempinski, Nairobi',
-    price: 3000,
-    image: '/images/events/event-7.jpg',
-    organizer: 'Business Hub',
-    ticketsSold: 85,
-    totalTickets: 100,
-    category: 'business',
-  },
-  {
-    id: 8,
-    title: 'Comedy Night: Laughs & Giggles',
-    date: '2026-02-28T20:00:00',
-    location: 'KNT Theatre, Nairobi',
-    price: 1500,
-    image: '/images/events/event-8.jpg',
-    organizer: 'Comedy Kenya',
-    ticketsSold: 200,
-    totalTickets: 250,
-    category: 'arts',
-  },
-  {
-    id: 9,
-    title: 'Afrobeat Music Festival 2026',
-    date: '2026-03-15T16:00:00',
-    location: 'Mombasa Beach, Mombasa',
-    price: 3500,
-    image: '/images/events/event-9.jpg',
-    organizer: 'Mombasa Events',
-    ticketsSold: 1200,
-    totalTickets: 3000,
-    category: 'music',
-  },
-  {
-    id: 10,
-    title: 'Digital Marketing Masterclass',
-    date: '2026-02-25T09:00:00',
-    location: 'iHub Nairobi',
-    price: 8000,
-    image: '/images/events/event-10.jpg',
-    organizer: 'Digital Academy',
-    ticketsSold: 45,
-    totalTickets: 50,
-    category: 'business',
-  },
-  {
-    id: 11,
-    title: 'Wine Tasting Experience',
-    date: '2026-03-05T18:00:00',
-    location: 'Tamarind Tree Hotel, Nairobi',
-    price: 4500,
-    image: '/images/events/event-11.jpg',
-    organizer: 'Wine Society',
-    ticketsSold: 60,
-    totalTickets: 80,
-    category: 'food',
-  },
-  {
-    id: 12,
-    title: 'Ballet: Swan Lake Performance',
-    date: '2026-03-12T19:30:00',
-    location: 'Kenya National Theatre, Nairobi',
-    price: 3000,
-    image: '/images/events/event-12.jpg',
-    organizer: 'National Ballet',
-    ticketsSold: 280,
-    totalTickets: 400,
-    category: 'arts',
-  },
-];
+import { CATEGORIES, API_BASE_URL } from '../utils/constants';
+import { Spinner } from '../components/ui/spinner';
 
 const Events = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [events, setEvents] = useState(allEvents);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   
   const searchQuery = searchParams.get('search') || '';
   const locationFilter = searchParams.get('location') || '';
@@ -164,39 +22,117 @@ const Events = () => {
   const priceFilter = searchParams.get('price') || '';
   const dateFilter = searchParams.get('date') || '';
 
+  const handleOpenModal = (event) => {
+    setSelectedEvent(event);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedEvent(null);
+  };
+
+  // Fetch events from API
   useEffect(() => {
-    let filtered = allEvents;
-
-    if (searchQuery) {
-      filtered = filtered.filter(event =>
-        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        event.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        event.organizer.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    if (locationFilter) {
-      filtered = filtered.filter(event =>
-        event.location.toLowerCase().includes(locationFilter.toLowerCase())
-      );
-    }
-
-    if (categoryFilter) {
-      filtered = filtered.filter(event =>
-        event.category === categoryFilter.toLowerCase()
-      );
-    }
-
-    if (priceFilter) {
-      if (priceFilter === 'free') {
-        filtered = filtered.filter(event => event.price === 0);
-      } else if (priceFilter === 'paid') {
-        filtered = filtered.filter(event => event.price > 0);
+    const fetchEvents = async () => {
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Build query parameters
+        const params = new URLSearchParams();
+        
+        // Always filter out past events - show only upcoming events
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        params.set('start_date_from', today.toISOString().split('T')[0]);
+        
+        if (searchQuery) {
+          params.set('search', searchQuery);
+        }
+        
+        if (locationFilter) {
+          params.set('city', locationFilter);
+        }
+        
+        if (categoryFilter) {
+          params.set('category', categoryFilter);
+        }
+        
+        // Note: The backend doesn't have a price filter, but we can handle it client-side
+        // if needed after fetching the data
+        
+        const queryString = params.toString();
+        const url = `${API_BASE_URL}/events${queryString ? `?${queryString}` : ''}`;
+        
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch events');
+        }
+        
+        const data = await response.json();
+        let fetchedEvents = data.events || [];
+        
+        // Handle price filtering client-side since backend doesn't support it
+        if (priceFilter) {
+          if (priceFilter === 'free') {
+            fetchedEvents = fetchedEvents.filter(event => {
+              // Check if event has a minimum price of 0 or is free
+              const minPrice = event.ticket_types?.length > 0 
+                ? Math.min(...event.ticket_types.map(tt => tt.price || 0))
+                : event.price || 0;
+              return minPrice === 0;
+            });
+          } else if (priceFilter === 'paid') {
+            fetchedEvents = fetchedEvents.filter(event => {
+              const minPrice = event.ticket_types?.length > 0 
+                ? Math.min(...event.ticket_types.map(tt => tt.price || 0))
+                : event.price || 0;
+              return minPrice > 0;
+            });
+          }
+        }
+        
+        // Transform backend event format to match frontend expectations
+        const transformedEvents = fetchedEvents.map(event => {
+          const ticketTypes = event.ticket_types?.map(tt => ({
+            id: tt.id,
+            name: tt.name,
+            price: tt.price || 0,
+            available: (tt.quantity_total || 0) - (tt.quantity_sold || 0)
+          })) || [];
+          
+          const minPrice = ticketTypes.length > 0 
+            ? Math.min(...ticketTypes.map(tt => tt.price))
+            : event.price || 0;
+          
+          return {
+            id: event.id,
+            title: event.title,
+            date: event.start_date,
+            location: event.location,
+            price: minPrice,
+            image: event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg',
+            organizer: event.organizer_name || 'Event Organizer',
+            ticketsSold: event.tickets_sold || 0,
+            totalTickets: event.total_capacity || 100,
+            category: event.category,
+            ticketTypes: ticketTypes,
+          };
+        });
+        
+        setEvents(transformedEvents);
+      } catch (err) {
+        console.error('Error fetching events:', err);
+        setError('Failed to load events. Please try again later.');
+      } finally {
+        setLoading(false);
       }
-    }
+    };
 
-    setEvents(filtered);
-  }, [searchQuery, locationFilter, categoryFilter, priceFilter, dateFilter]);
+    fetchEvents();
+  }, [searchQuery, locationFilter, categoryFilter, priceFilter]);
 
   const updateFilter = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -378,37 +314,76 @@ const Events = () => {
 
           {/* Events Grid */}
           <div className="flex-1">
-            <div className="mb-4 flex items-center justify-between">
-              <p className="text-[#6F7287]">
-                Showing <span className="font-semibold text-[#39364F]">{events.length}</span> events
-              </p>
-            </div>
-
-            {events.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {events.map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
+            {/* Loading State */}
+            {loading && (
+              <div className="flex items-center justify-center py-16">
+                <Spinner className="w-12 h-12 text-[#F05537]" />
               </div>
-            ) : (
+            )}
+
+            {/* Error State */}
+            {!loading && error && (
               <div className="text-center py-16">
-                <div className="w-16 h-16 bg-[#F8F7FA] rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Search className="w-8 h-8 text-[#A9A8B3]" />
+                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <X className="w-8 h-8 text-red-500" />
                 </div>
                 <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">
-                  No events found
+                  Error loading events
                 </h3>
-                <p className="text-[#6F7287] mb-4">
-                  Try adjusting your search or filters to find what you are looking for.
-                </p>
-                <Button onClick={clearFilters} variant="outline">
-                  Clear Filters
+                <p className="text-[#6F7287] mb-4">{error}</p>
+                <Button onClick={() => window.location.reload()} variant="outline">
+                  Try Again
                 </Button>
               </div>
+            )}
+
+            {/* Events Content */}
+            {!loading && !error && (
+              <>
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="text-[#6F7287]">
+                    Showing <span className="font-semibold text-[#39364F]">{events.length}</span> events
+                  </p>
+                </div>
+
+                {events.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {events.map((event) => (
+                      <EventCard 
+                        key={event.id} 
+                        event={event} 
+                        onGetTickets={handleOpenModal}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16">
+                    <div className="w-16 h-16 bg-[#F8F7FA] rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Search className="w-8 h-8 text-[#A9A8B3]" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">
+                      No events found
+                    </h3>
+                    <p className="text-[#6F7287] mb-4">
+                      Try adjusting your search or filters to find what you are looking for.
+                    </p>
+                    <Button onClick={clearFilters} variant="outline">
+                      Clear Filters
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Ticket Purchase Modal */}
+      <TicketPurchaseModal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        event={selectedEvent}
+      />
     </div>
   );
 };

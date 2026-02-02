@@ -1,10 +1,10 @@
-import { configureStore } from '@reduxjs/toolkit';
-import authReducer from './slices/authSlice';
-import eventsReducer from './slices/eventsSlice';
-import ticketsReducer from './slices/ticketsSlice';
-import uiReducer from './slices/uiSlice';
+import { configureStore } from "@reduxjs/toolkit";
+import authReducer from "./slices/authSlice";
+import eventsReducer from "./slices/eventsSlice";
+import ticketsReducer from "./slices/ticketsSlice";
+import uiReducer from "./slices/uiSlice";
 
-export const store = configureStore({
+const store = configureStore({
   reducer: {
     auth: authReducer,
     events: eventsReducer,
@@ -14,9 +14,10 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: ['auth/loginSuccess', 'auth/logout'],
+        ignoredActions: ["auth/loginSuccess", "auth/logout"],
       },
     }),
 });
 
+export { store };
 export default store;

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Eye, EyeOff, Mail, Lock, Ticket } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
-import { loginSuccess } from '../store/slices/authSlice';
+import { loginSuccess, loginStart, loginFailure } from '../store/slices/authSlice';
+import { API_BASE_URL } from '../utils/constants';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -26,23 +28,115 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    dispatch(loginStart());
 
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // Handle specific error cases
+        if (response.status === 404 && data.userNotFound) {
+          toast.error('Account not found', {
+            description: 'No account exists with this email. Would you like to create one?',
+            action: {
+              label: 'Sign Up',
+              onClick: () => navigate('/register'),
+            },
+            duration: 8000,
+          });
+        } else if (response.status === 403 && data.requiresVerification) {
+          toast.info('Email verification required', {
+            description: data.error,
+            action: {
+              label: 'Resend Email',
+              onClick: () => handleResendVerification(data.email),
+            },
+            duration: 10000,
+          });
+        } else if (response.status === 401) {
+          toast.error('Invalid password', {
+            description: 'Please check your password and try again.',
+          });
+        } else {
+          toast.error('Login failed', {
+            description: data.error || 'Something went wrong. Please try again.',
+          });
+        }
+        dispatch(loginFailure(data.error || 'Login failed'));
+        return;
+      }
+
+      // Login successful
       dispatch(
         loginSuccess({
-          user: {
-            id: 1,
-            name: 'John Doe',
-            email: formData.email,
-            role: 'attendee',
-          },
-          token: 'mock-jwt-token',
+          user: data.user,
+          token: data.access_token,
         })
       );
+
+      toast.success('Welcome back!', {
+        description: `Logged in as ${data.user.name}`,
+      });
+
+      // Redirect based on role
+      switch (data.user.role) {
+        case 'admin':
+          navigate('/admin');
+          break;
+        case 'organizer':
+          navigate('/organizer');
+          break;
+        default:
+          navigate('/attendee');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      toast.error('Network error', {
+        description: 'Unable to connect to the server. Please try again later.',
+      });
+      dispatch(loginFailure('Network error'));
+    } finally {
       setLoading(false);
-      navigate('/');
-    }, 1000);
+    }
+  };
+
+  const handleResendVerification = async (email) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/resend-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast.success('Verification email sent!', {
+          description: 'Please check your inbox and spam folder.',
+        });
+      } else {
+        toast.error('Failed to resend', {
+          description: data.error || 'Please try again later.',
+        });
+      }
+    } catch (error) {
+      toast.error('Network error', {
+        description: 'Unable to send verification email. Please try again.',
+      });
+    }
   };
 
   return (
@@ -54,7 +148,7 @@ const Login = () => {
             <div className="w-12 h-12 bg-[#F05537] rounded-xl flex items-center justify-center">
               <Ticket className="w-7 h-7 text-white" />
             </div>
-            <span className="text-2xl font-bold text-[#1E0A3C]">EventTickr</span>
+            <span className="text-2xl font-bold text-[#1E0A3C]">EventHub</span>
           </Link>
           <h2 className="mt-6 text-3xl font-bold text-[#1E0A3C]">Welcome back</h2>
           <p className="mt-2 text-[#6F7287]">Sign in to your account to continue</p>

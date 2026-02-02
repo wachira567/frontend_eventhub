@@ -1,107 +1,87 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EventCard from '../components/events/EventCard';
 import { Button } from '../components/ui/button';
-
-// Mock events data
-const mockEvents = [
-  {
-    id: 1,
-    title: 'Soulful Jazz Night: Live Saxophone Performance',
-    date: '2026-02-15T19:00:00',
-    location: 'Carnivore Restaurant, Nairobi',
-    price: 2500,
-    image: '/images/events/event-1.jpg',
-    organizer: 'Jazz Kenya',
-    ticketsSold: 180,
-    totalTickets: 200,
-  },
-  {
-    id: 2,
-    title: 'Tech Summit 2026: Future of AI in Africa',
-    date: '2026-02-20T09:00:00',
-    location: 'Sarit Centre, Nairobi',
-    price: 5000,
-    image: '/images/events/event-2.jpg',
-    organizer: 'Tech Africa',
-    ticketsSold: 350,
-    totalTickets: 400,
-  },
-  {
-    id: 3,
-    title: 'Nairobi Food Festival: Taste of East Africa',
-    date: '2026-02-25T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    price: 1500,
-    image: '/images/events/event-3.jpg',
-    organizer: 'Foodies Kenya',
-    ticketsSold: 450,
-    totalTickets: 500,
-  },
-  {
-    id: 4,
-    title: 'Sunset Yoga & Meditation Retreat',
-    date: '2026-02-18T17:30:00',
-    location: 'Karura Forest, Nairobi',
-    price: 1000,
-    image: '/images/events/event-4.jpg',
-    organizer: 'Wellness Hub',
-    ticketsSold: 45,
-    totalTickets: 60,
-  },
-  {
-    id: 5,
-    title: 'Contemporary Art Exhibition: African Voices',
-    date: '2026-03-01T10:00:00',
-    location: 'GoDown Arts Centre, Nairobi',
-    price: 500,
-    image: '/images/events/event-5.jpg',
-    organizer: 'Art Collective',
-    ticketsSold: 120,
-    totalTickets: 300,
-  },
-  {
-    id: 6,
-    title: 'Nairobi Marathon 2026: Run for Charity',
-    date: '2026-03-08T06:00:00',
-    location: 'Nyayo Stadium, Nairobi',
-    price: 2000,
-    image: '/images/events/event-6.jpg',
-    organizer: 'Athletics Kenya',
-    ticketsSold: 2800,
-    totalTickets: 5000,
-  },
-  {
-    id: 7,
-    title: 'Business Networking Mixer: Entrepreneurs Unite',
-    date: '2026-02-22T18:00:00',
-    location: 'Villa Rosa Kempinski, Nairobi',
-    price: 3000,
-    image: '/images/events/event-7.jpg',
-    organizer: 'Business Hub',
-    ticketsSold: 85,
-    totalTickets: 100,
-  },
-  {
-    id: 8,
-    title: 'Comedy Night: Laughs & Giggles',
-    date: '2026-02-28T20:00:00',
-    location: 'KNT Theatre, Nairobi',
-    price: 1500,
-    image: '/images/events/event-8.jpg',
-    organizer: 'Comedy Kenya',
-    ticketsSold: 200,
-    totalTickets: 250,
-  },
-];
+import { API_BASE_URL } from '../utils/constants';
+import { Spinner } from '../components/ui/spinner';
 
 const filterTabs = ['All', 'For you', 'Today', 'This weekend'];
 
 const FeaturedEventsSection = () => {
   const [activeTab, setActiveTab] = useState('All');
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  const filteredEvents = mockEvents.slice(0, 8);
+  useEffect(() => {
+    const fetchEvents = async () => {
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Get current date in ISO format for filtering upcoming events
+        const today = new Date().toISOString().split('T')[0];
+        
+        // Fetch upcoming events from API - get more than 4 so we can randomize
+        const url = `${API_BASE_URL}/events?per_page=20&start_date_from=${today}`;
+        
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch events');
+        }
+        
+        const data = await response.json();
+        let fetchedEvents = data.events || [];
+        
+        // Transform backend event format to match frontend expectations
+        const transformedEvents = fetchedEvents.map(event => {
+          const ticketTypes = event.ticket_types?.map(tt => ({
+            id: tt.id,
+            name: tt.name,
+            price: tt.price || 0,
+            available: tt.available || 0
+          })) || [];
+          
+          const minPrice = ticketTypes.length > 0 
+            ? Math.min(...ticketTypes.map(tt => tt.price))
+            : event.price || 0;
+          
+          return {
+            id: event.id,
+            title: event.title,
+            date: event.start_date,
+            location: event.location,
+            price: minPrice,
+            image: event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg',
+            organizer: event.organizer_name || 'Event Organizer',
+            ticketsSold: event.tickets_sold || 0,
+            totalTickets: event.total_capacity || 100,
+            category: event.category,
+            ticketTypes: ticketTypes,
+          };
+        });
+        
+        // Filter only upcoming events (in case API doesn't filter properly)
+        const upcomingEvents = transformedEvents.filter(event => {
+          const eventDate = new Date(event.date);
+          return eventDate >= new Date();
+        });
+        
+        // Shuffle and take exactly 4 random upcoming events
+        const shuffled = upcomingEvents.sort(() => 0.5 - Math.random());
+        setEvents(shuffled.slice(0, 4));
+      } catch (err) {
+        console.error('Error fetching featured events:', err);
+        setError('Failed to load events');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEvents();
+  }, []);
 
   return (
     <section className="py-12 lg:py-16 bg-[#F8F7FA]">
@@ -133,23 +113,50 @@ const FeaturedEventsSection = () => {
           </div>
         </div>
 
-        {/* Events Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredEvents.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-        </div>
+        {/* Loading State */}
+        {loading && (
+          <div className="flex items-center justify-center py-16">
+            <Spinner className="w-12 h-12 text-[#F05537]" />
+          </div>
+        )}
 
-        {/* See More Button */}
-        <div className="mt-10 text-center">
-          <Button
-            onClick={() => navigate('/events')}
-            variant="outline"
-            className="border-[#F05537] text-[#F05537] hover:bg-[#F05537] hover:text-white px-8"
-          >
-            See All Events
-          </Button>
-        </div>
+        {/* Error State */}
+        {!loading && error && (
+          <div className="text-center py-12">
+            <p className="text-[#6F7287] mb-4">{error}</p>
+            <Button onClick={() => window.location.reload()} variant="outline">
+              Try Again
+            </Button>
+          </div>
+        )}
+
+        {/* Events Grid */}
+        {!loading && !error && (
+          <>
+            {events.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {events.map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <p className="text-[#6F7287]">No events found. Check back soon!</p>
+              </div>
+            )}
+
+            {/* See More Button */}
+            <div className="mt-10 text-center">
+              <Button
+                onClick={() => navigate('/events')}
+                variant="outline"
+                className="border-[#F05537] text-[#F05537] hover:bg-[#F05537] hover:text-white px-8"
+              >
+                See All Events
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

@@ -1,39 +1,46 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Provider } from 'react-redux';
-import { store } from './store/store';
-import { ROLES } from './utils/constants';
-import ProtectedRoute from './components/common/ProtectedRoute';
-import Navbar from './components/layout/Navbar';
-import Footer from './components/layout/Footer';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { store } from './store/store'
+import { Toaster } from 'sonner'
 
-// Public Pages
-import Home from './pages/Home';
-import Events from './pages/Events';
-import EventDetail from './pages/EventDetail';
-import Login from './pages/Login';
-import Register from './pages/Register';
+// Layout
+import Navbar from './components/layout/Navbar'
+import Footer from './components/layout/Footer'
 
-// Attendee Pages
-import AttendeeDashboard from './pages/attendee/Dashboard';
-import MyTickets from './pages/attendee/MyTickets';
-import SavedEvents from './pages/attendee/SavedEvents';
+// Pages
+import Home from './pages/Home'
+import Events from './pages/Events'
+import EventDetail from './pages/EventDetail'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
+import CreateEvent from './pages/CreateEvent'
 
-// Organizer Pages
-import OrganizerDashboard from './pages/organizer/Dashboard';
-import CreateEvent from './pages/organizer/CreateEvent';
-import EditEvent from './pages/organizer/EditEvent';
-import MyEvents from './pages/organizer/MyEvents';
-import EventAnalytics from './pages/organizer/EventAnalytics';
-import AttendeeList from './pages/organizer/AttendeeList';
+// Protected Routes
+import ProtectedRoute from './components/common/ProtectedRoute'
 
-// Admin Pages
-import AdminDashboard from './pages/admin/Dashboard';
-import UserManagement from './pages/admin/UserManagement';
-import EventModeration from './pages/admin/EventModeration';
-import PlatformAnalytics from './pages/admin/PlatformAnalytics';
-import Reports from './pages/admin/Reports';
+// Role-based pages
+import AttendeeDashboard from './pages/attendee/Dashboard'
+import MyTickets from './pages/attendee/MyTickets'
+import SavedEvents from './pages/attendee/SavedEvents'
+import AttendeeSettings from './pages/attendee/Settings'
 
-import './App.css';
+import OrganizerDashboard from './pages/organizer/Dashboard'
+import OrganizerMyEvents from './pages/organizer/MyEvents'
+import OrganizerCreateEvent from './pages/organizer/CreateEvent'
+import OrganizerEditEvent from './pages/organizer/EditEvent'
+import OrganizerEventAnalytics from './pages/organizer/EventAnalytics'
+import AttendeeList from './pages/organizer/AttendeeList'
+import OrganizerTicketScanner from './pages/organizer/TicketScanner'
+import OrganizerSettings from './pages/organizer/Settings'
+
+import AdminDashboard from './pages/admin/Dashboard'
+import UserManagement from './pages/admin/UserManagement'
+import EventModeration from './pages/admin/EventModeration'
+import PlatformAnalytics from './pages/admin/PlatformAnalytics'
+import Reports from './pages/admin/Reports'
+
+import './App.css'
 
 function App() {
   return (
@@ -41,7 +48,7 @@ function App() {
       <Router>
         <div className="min-h-screen flex flex-col bg-[#F8F7FA]">
           <Navbar />
-          <main className="flex-grow">
+          <main className="flex-1">
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<Home />} />
@@ -49,12 +56,23 @@ function App() {
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              
+              {/* Protected Routes - Any authenticated user */}
+              <Route
+                path="/create-event"
+                element={
+                  <ProtectedRoute allowedRoles={['organizer', 'admin']}>
+                    <CreateEvent />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Attendee Routes */}
               <Route
                 path="/attendee"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ATTENDEE, ROLES.ORGANIZER, ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['attendee']}>
                     <AttendeeDashboard />
                   </ProtectedRoute>
                 }
@@ -62,7 +80,7 @@ function App() {
               <Route
                 path="/attendee/tickets"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ATTENDEE, ROLES.ORGANIZER, ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['attendee']}>
                     <MyTickets />
                   </ProtectedRoute>
                 }
@@ -70,67 +88,91 @@ function App() {
               <Route
                 path="/attendee/saved"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ATTENDEE, ROLES.ORGANIZER, ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['attendee']}>
                     <SavedEvents />
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/attendee/settings"
+                element={
+                  <ProtectedRoute allowedRoles={['attendee']}>
+                    <AttendeeSettings />
+                  </ProtectedRoute>
+                }
+              />
 
-              {/* Organizer Routes - Only Organizers and Admins */}
+              {/* Organizer Routes */}
               <Route
                 path="/organizer"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['organizer']}>
                     <OrganizerDashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/organizer/create-event"
-                element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
-                    <CreateEvent />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/organizer/edit-event/:id"
-                element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
-                    <EditEvent />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/organizer/my-events"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
-                    <MyEvents />
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerMyEvents />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizer/create-event"
+                element={
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerCreateEvent />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizer/edit-event/:id"
+                element={
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerEditEvent />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/organizer/analytics/:id"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
-                    <EventAnalytics />
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerEventAnalytics />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/organizer/attendees/:id"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ORGANIZER, ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['organizer']}>
                     <AttendeeList />
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/organizer/scan-tickets/:eventId"
+                element={
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerTicketScanner />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/organizer/settings"
+                element={
+                  <ProtectedRoute allowedRoles={['organizer']}>
+                    <OrganizerSettings />
+                  </ProtectedRoute>
+                }
+              />
 
-              {/* Admin Routes - Only Admins */}
+              {/* Admin Routes */}
               <Route
                 path="/admin"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <AdminDashboard />
                   </ProtectedRoute>
                 }
@@ -138,7 +180,7 @@ function App() {
               <Route
                 path="/admin/users"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <UserManagement />
                   </ProtectedRoute>
                 }
@@ -146,7 +188,7 @@ function App() {
               <Route
                 path="/admin/events"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <EventModeration />
                   </ProtectedRoute>
                 }
@@ -154,7 +196,7 @@ function App() {
               <Route
                 path="/admin/analytics"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <PlatformAnalytics />
                   </ProtectedRoute>
                 }
@@ -162,24 +204,22 @@ function App() {
               <Route
                 path="/admin/reports"
                 element={
-                  <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <Reports />
                   </ProtectedRoute>
                 }
               />
 
-              {/* Legacy Dashboard Redirect */}
-              <Route path="/dashboard/*" element={<Navigate to="/attendee" replace />} />
-
-              {/* 404 - Catch All */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              {/* 404 */}
+              <Route path="*" element={<div className="text-center py-20">Page not found</div>} />
             </Routes>
           </main>
           <Footer />
+          <Toaster position="top-right" />
         </div>
       </Router>
     </Provider>
-  );
+  )
 }
 
-export default App;
+export default App

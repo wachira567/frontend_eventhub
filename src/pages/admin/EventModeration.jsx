@@ -1,109 +1,154 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, CheckCircle, XCircle, Eye, ChevronLeft, Calendar, User, MapPin, AlertTriangle, Filter } from 'lucide-react';
+import { Search, CheckCircle, XCircle, Eye, ChevronLeft, Calendar, User, MapPin, AlertTriangle, Filter, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { formatDate, formatCurrency } from '../../utils/helpers';
-
-// Mock events data
-const mockEvents = [
-  {
-    id: 1,
-    title: 'Tech Summit 2026: Future of AI in Africa',
-    description: 'Join industry leaders for a day of insights on AI and technology in Africa.',
-    organizer: 'Tech Africa',
-    organizerEmail: 'info@techafrica.co.ke',
-    date: '2026-02-20T09:00:00',
-    location: 'Sarit Centre, Nairobi',
-    category: 'Business',
-    status: 'pending',
-    ticketTypes: [
-      { name: 'Regular', price: 5000, quantity: 200 },
-      { name: 'VIP', price: 10000, quantity: 50 },
-    ],
-    image: '/images/events/event-2.jpg',
-    submittedAt: '2026-01-15',
-  },
-  {
-    id: 2,
-    title: 'Food Festival Nairobi: Taste of Africa',
-    description: 'Experience the best of African cuisine from top chefs.',
-    organizer: 'Foodies Kenya',
-    organizerEmail: 'events@foodies.co.ke',
-    date: '2026-02-25T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    category: 'Food & Drink',
-    status: 'approved',
-    ticketTypes: [
-      { name: 'General', price: 1500, quantity: 500 },
-    ],
-    image: '/images/events/event-3.jpg',
-    submittedAt: '2026-01-10',
-  },
-  {
-    id: 3,
-    title: 'Marathon 2026: Run for Charity',
-    description: 'Annual charity marathon supporting education initiatives.',
-    organizer: 'Athletics Kenya',
-    organizerEmail: 'marathon@athletics.co.ke',
-    date: '2026-03-08T06:00:00',
-    location: 'Nyayo Stadium, Nairobi',
-    category: 'Sports',
-    status: 'pending',
-    ticketTypes: [
-      { name: '5K', price: 2000, quantity: 1000 },
-      { name: '10K', price: 3000, quantity: 500 },
-      { name: 'Full Marathon', price: 5000, quantity: 200 },
-    ],
-    image: '/images/events/event-6.jpg',
-    submittedAt: '2026-01-14',
-  },
-  {
-    id: 4,
-    title: 'Jazz Night: Live Performance',
-    description: 'An evening of soulful jazz music.',
-    organizer: 'Jazz Kenya',
-    organizerEmail: 'info@jazzkenya.co.ke',
-    date: '2025-12-15T19:00:00',
-    location: 'Carnivore Restaurant, Nairobi',
-    category: 'Music',
-    status: 'rejected',
-    ticketTypes: [
-      { name: 'Regular', price: 2500, quantity: 200 },
-    ],
-    image: '/images/events/event-1.jpg',
-    submittedAt: '2025-11-01',
-  },
-];
+import { API_BASE_URL } from '../../utils/constants';
 
 const EventModeration = () => {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [actionLoading, setActionLoading] = useState(null);
 
-  const filteredEvents = mockEvents.filter((event) => {
+  const token = localStorage.getItem('token');
+
+  const fetchPendingEvents = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_BASE_URL}/moderation/events/pending`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+          return;
+        }
+        throw new Error('Failed to fetch events');
+      }
+
+      const data = await response.json();
+      setEvents(data.events || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPendingEvents();
+  }, []);
+
+  const handleApprove = async (eventId) => {
+    setActionLoading(eventId);
+    try {
+      const response = await fetch(`${API_BASE_URL}/moderation/events/${eventId}/approve`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+          return;
+        }
+        throw new Error('Failed to approve event');
+      }
+
+      // Refresh the list
+      await fetchPendingEvents();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleReject = async (eventId) => {
+    const reason = prompt('Please provide a reason for rejection (optional):');
+    if (reason === null) return; // User cancelled
+
+    setActionLoading(eventId);
+    try {
+      const response = await fetch(`${API_BASE_URL}/moderation/events/${eventId}/reject`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reason }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+          return;
+        }
+        throw new Error('Failed to reject event');
+      }
+
+      // Refresh the list
+      await fetchPendingEvents();
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const filteredEvents = events.filter((event) => {
     const matchesSearch = 
-      event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.organizer.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || event.status === statusFilter;
+      event.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      event.organizer?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      event.organizer?.email?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || event.status?.toLowerCase() === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const handleApprove = (eventId) => {
-    alert(`Event ${eventId} approved`);
-  };
-
-  const handleReject = (eventId) => {
-    alert(`Event ${eventId} rejected`);
-  };
-
   const getStatusBadge = (status) => {
     const badges = {
-      approved: 'bg-green-100 text-green-700',
-      pending: 'bg-orange-100 text-orange-700',
+      published: 'bg-green-100 text-green-700',
+      pending_approval: 'bg-orange-100 text-orange-700',
       rejected: 'bg-red-100 text-red-700',
+      draft: 'bg-gray-100 text-gray-700',
+      cancelled: 'bg-red-50 text-red-600',
     };
-    return badges[status] || 'bg-gray-100 text-gray-700';
+    return badges[status?.toLowerCase()] || 'bg-gray-100 text-gray-700';
   };
+
+  const formatStatus = (status) => {
+    if (!status) return 'Unknown';
+    return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  };
+
+  const pendingCount = events.filter(e => e.status?.toLowerCase() === 'pending_approval').length;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-[#6F7287]">
+          <Loader2 className="w-6 h-6 animate-spin" />
+          <span>Loading events...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8F7FA]">
@@ -124,7 +169,7 @@ const EventModeration = () => {
               <h1 className="text-2xl font-bold text-[#1E0A3C]">Event Moderation</h1>
               <div className="flex items-center gap-2 text-orange-600 bg-orange-50 px-4 py-2 rounded-lg">
                 <AlertTriangle className="w-5 h-5" />
-                <span className="font-medium">{mockEvents.filter(e => e.status === 'pending').length} pending approval</span>
+                <span className="font-medium">{pendingCount} pending approval</span>
               </div>
             </div>
 
@@ -146,12 +191,21 @@ const EventModeration = () => {
                 className="px-4 py-2 border border-[#D2D2D6] rounded-lg focus:ring-2 focus:ring-[#F05537] outline-none"
               >
                 <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
+                <option value="pending_approval">Pending Approval</option>
+                <option value="published">Published</option>
                 <option value="rejected">Rejected</option>
               </select>
             </div>
           </div>
+
+          {/* Error State */}
+          {error && (
+            <div className="p-6">
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
+                {error}
+              </div>
+            </div>
+          )}
 
           {/* Events List */}
           <div className="p-6">
@@ -162,7 +216,7 @@ const EventModeration = () => {
                     {/* Image */}
                     <div className="lg:w-64 h-48 lg:h-auto flex-shrink-0">
                       <img
-                        src={event.image}
+                        src={event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
                         alt={event.title}
                         className="w-full h-full object-cover"
                       />
@@ -175,7 +229,7 @@ const EventModeration = () => {
                           <div className="flex items-center gap-3 mb-2">
                             <h3 className="text-lg font-semibold text-[#1E0A3C]">{event.title}</h3>
                             <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(event.status)}`}>
-                              {event.status}
+                              {formatStatus(event.status)}
                             </span>
                           </div>
                           <p className="text-sm text-[#6F7287] line-clamp-2">{event.description}</p>
@@ -185,50 +239,63 @@ const EventModeration = () => {
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                         <div>
                           <p className="text-xs text-[#6F7287]">Organizer</p>
-                          <p className="text-sm font-medium text-[#39364F]">{event.organizer}</p>
+                          <p className="text-sm font-medium text-[#39364F]">{event.organizer?.name || 'Unknown'}</p>
+                          <p className="text-xs text-[#A9A8B3]">{event.organizer?.email || ''}</p>
                         </div>
                         <div>
                           <p className="text-xs text-[#6F7287]">Date</p>
-                          <p className="text-sm font-medium text-[#39364F]">{formatDate(event.date)}</p>
+                          <p className="text-sm font-medium text-[#39364F]">{formatDate(event.start_date)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-[#6F7287]">Location</p>
-                          <p className="text-sm font-medium text-[#39364F]">{event.location}</p>
+                          <p className="text-sm font-medium text-[#39364F]">{event.venue || event.venue_address || 'N/A'}</p>
                         </div>
                         <div>
                           <p className="text-xs text-[#6F7287]">Submitted</p>
-                          <p className="text-sm font-medium text-[#39364F]">{event.submittedAt}</p>
+                          <p className="text-sm font-medium text-[#39364F]">{formatDate(event.created_at)}</p>
                         </div>
                       </div>
 
                       {/* Ticket Types */}
-                      <div className="bg-[#F8F7FA] rounded-lg p-4 mb-4">
-                        <p className="text-sm font-medium text-[#39364F] mb-2">Ticket Types</p>
-                        <div className="flex flex-wrap gap-2">
-                          {event.ticketTypes.map((ticket, idx) => (
-                            <span key={idx} className="px-3 py-1 bg-white rounded-full text-sm text-[#6F7287]">
-                              {ticket.name}: {formatCurrency(ticket.price)} ({ticket.quantity} qty)
-                            </span>
-                          ))}
+                      {event.ticket_types && event.ticket_types.length > 0 && (
+                        <div className="bg-[#F8F7FA] rounded-lg p-4 mb-4">
+                          <p className="text-sm font-medium text-[#39364F] mb-2">Ticket Types</p>
+                          <div className="flex flex-wrap gap-2">
+                            {event.ticket_types.map((ticket, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-white rounded-full text-sm text-[#6F7287]">
+                                {ticket.name}: {formatCurrency(ticket.price)} ({ticket.quantity} qty)
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Actions */}
-                      {event.status === 'pending' && (
+                      {event.status?.toLowerCase() === 'pending_approval' && (
                         <div className="flex gap-3">
                           <Button
                             onClick={() => handleApprove(event.id)}
+                            disabled={actionLoading === event.id}
                             className="bg-green-600 hover:bg-green-700"
                           >
-                            <CheckCircle className="w-4 h-4 mr-2" />
+                            {actionLoading === event.id ? (
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            ) : (
+                              <CheckCircle className="w-4 h-4 mr-2" />
+                            )}
                             Approve
                           </Button>
                           <Button
                             onClick={() => handleReject(event.id)}
+                            disabled={actionLoading === event.id}
                             variant="outline"
                             className="border-red-500 text-red-500 hover:bg-red-50"
                           >
-                            <XCircle className="w-4 h-4 mr-2" />
+                            {actionLoading === event.id ? (
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            ) : (
+                              <XCircle className="w-4 h-4 mr-2" />
+                            )}
                             Reject
                           </Button>
                           <Link to={`/events/${event.id}`}>
@@ -239,17 +306,34 @@ const EventModeration = () => {
                           </Link>
                         </div>
                       )}
+
+                      {event.status?.toLowerCase() !== 'pending_approval' && (
+                        <div className="flex gap-3">
+                          <Link to={`/events/${event.id}`}>
+                            <Button variant="outline">
+                              <Eye className="w-4 h-4 mr-2" />
+                              View Event
+                            </Button>
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
               ))}
             </div>
 
-            {filteredEvents.length === 0 && (
+            {filteredEvents.length === 0 && !loading && (
               <div className="text-center py-12">
                 <Calendar className="w-12 h-12 text-[#A9A8B3] mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">No events found</h3>
-                <p className="text-[#6F7287]">Try adjusting your search or filters.</p>
+                <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">
+                  {events.length === 0 ? 'No events pending approval' : 'No events found'}
+                </h3>
+                <p className="text-[#6F7287]">
+                  {events.length === 0 
+                    ? 'All events have been reviewed. Great job!' 
+                    : 'Try adjusting your search or filters.'}
+                </p>
               </div>
             )}
           </div>

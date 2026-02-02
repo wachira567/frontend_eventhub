@@ -41,7 +41,7 @@ const Footer = () => {
               <div className="w-10 h-10 bg-[#F05537] rounded-lg flex items-center justify-center">
                 <Ticket className="w-6 h-6 text-white" />
               </div>
-              <span className="text-2xl font-bold">EventTickr</span>
+              <span className="text-2xl font-bold">EventHub</span>
             </Link>
             <p className="text-[#A9A8B3] mb-6 max-w-sm">
               EventHub - Discover and book tickets for the best events in Kenya. From concerts to conferences, find your next unforgettable experience.
@@ -49,7 +49,7 @@ const Footer = () => {
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-[#A9A8B3]">
                 <Mail className="w-5 h-5" />
-                <span>support@eventtickr.co.ke</span>
+                <span>support@eventhub.co.ke</span>
               </div>
               <div className="flex items-center gap-3 text-[#A9A8B3]">
                 <Phone className="w-5 h-5" />

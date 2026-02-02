@@ -1,104 +1,99 @@
-import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import { Calendar, TrendingUp, Users, Ticket, PlusCircle, ChevronRight, Eye, DollarSign } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { Link, useNavigate } from 'react-router-dom';
+import { Calendar, TrendingUp, Users, Ticket, PlusCircle, ChevronRight, Eye, DollarSign, Settings, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { formatDate, formatCurrency } from '../../utils/helpers';
-
-// Mock data
-const stats = {
-  totalEvents: 8,
-  totalTicketsSold: 1250,
-  totalRevenue: 2850000,
-  upcomingEvents: 3,
-};
-
-const recentEvents = [
-  {
-    id: 1,
-    title: 'Business Networking Mixer',
-    date: '2026-02-22T18:00:00',
-    location: 'Villa Rosa Kempinski, Nairobi',
-    ticketsSold: 85,
-    totalTickets: 100,
-    revenue: 255000,
-    status: 'active',
-    image: '/images/events/event-7.jpg',
-  },
-  {
-    id: 2,
-    title: 'Tech Workshop: React Advanced Patterns',
-    date: '2026-03-01T09:00:00',
-    location: 'iHub Nairobi',
-    ticketsSold: 45,
-    totalTickets: 50,
-    revenue: 225000,
-    status: 'active',
-    image: '/images/events/event-10.jpg',
-  },
-];
-
-const recentActivity = [
-  { action: 'New ticket purchase', event: 'Business Networking Mixer', time: '2 minutes ago', amount: 'KES 3,000' },
-  { action: 'Event created', event: 'Tech Workshop: React Advanced Patterns', time: '1 hour ago', amount: null },
-  { action: 'Ticket refunded', event: 'Jazz Night', time: '3 hours ago', amount: 'KES 2,500' },
-  { action: 'New ticket purchase', event: 'Business Networking Mixer', time: '5 hours ago', amount: 'KES 6,000' },
-];
-
-const sidebarItems = [
-  { to: '/organizer', icon: TrendingUp, label: 'Overview', active: true },
-  { to: '/organizer/my-events', icon: Calendar, label: 'My Events', active: false },
-  { to: '/organizer/create-event', icon: PlusCircle, label: 'Create Event', active: false },
-];
+import { API_BASE_URL } from '../../utils/constants';
+import { toast } from 'sonner';
+import { logout } from '../../store/slices/authSlice';
+import OrganizerSidebar from '../../components/organizer/OrganizerSidebar';
 
 const OrganizerDashboard = () => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalEvents: 0,
+    totalTicketsSold: 0,
+    totalRevenue: 0,
+    upcomingEvents: 0,
+  });
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE_URL}/events/my-events`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (response.status === 401) {
+        // Token expired or invalid
+        dispatch(logout());
+        toast.error('Session expired', {
+          description: 'Please log in again.',
+        });
+        navigate('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch events');
+      }
+
+      const data = await response.json();
+      const eventsList = data.events || [];
+      setEvents(eventsList);
+
+      // Calculate stats
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const upcomingEvents = eventsList.filter(e => new Date(e.start_date) >= today);
+      const totalTicketsSold = eventsList.reduce((sum, e) => sum + (e.tickets_sold || 0), 0);
+      const totalRevenue = eventsList.reduce((sum, e) => sum + (e.revenue || 0), 0);
+
+      setStats({
+        totalEvents: eventsList.length,
+        totalTicketsSold,
+        totalRevenue,
+        upcomingEvents: upcomingEvents.length,
+      });
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Get recent events (up to 3)
+  const recentEvents = events
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 3);
 
   return (
     <div className="min-h-screen bg-[#F8F7FA]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar */}
-          <div className="lg:w-64 flex-shrink-0">
-            <div className="bg-white rounded-xl shadow-sm sticky top-24">
-              <div className="p-6 border-b border-[#E6E5E8]">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 bg-[#F05537] rounded-full flex items-center justify-center text-white text-xl font-bold">
-                    {user?.name?.charAt(0) || 'U'}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[#1E0A3C]">{user?.name || 'User'}</p>
-                    <p className="text-sm text-[#6F7287]">{user?.email}</p>
-                    <span className="inline-block mt-1 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs capitalize">
-                      Organizer
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <nav className="p-4 space-y-1">
-                {sidebarItems.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                      item.active
-                        ? 'bg-[#F05537]/10 text-[#F05537]'
-                        : 'text-[#6F7287] hover:bg-[#F8F7FA]'
-                    }`}
-                  >
-                    <item.icon className="w-5 h-5" />
-                    <span className="font-medium">{item.label}</span>
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </div>
+          <OrganizerSidebar />
 
           {/* Main Content */}
           <div className="flex-1 space-y-6">
             {/* Welcome Banner */}
             <div className="bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl p-6 text-white">
               <h1 className="text-2xl font-bold mb-2">
-                Welcome back, {user?.name?.split(' ')[0] || 'Organizer'}!
+                Welcome back, {user?.business_name || user?.name?.split(' ')[0] || 'Organizer'}!
               </h1>
               <p className="text-white/70 mb-4">
                 Manage your events, track sales, and grow your audience.
@@ -163,70 +158,90 @@ const OrganizerDashboard = () => {
                 </Link>
               </div>
               <div className="p-6">
-                <div className="space-y-4">
-                  {recentEvents.map((event) => (
-                    <div
-                      key={event.id}
-                      className="flex gap-4 p-4 bg-[#F8F7FA] rounded-lg"
-                    >
-                      <img
-                        src={event.image}
-                        alt={event.title}
-                        className="w-20 h-20 rounded-lg object-cover"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="font-semibold text-[#1E0A3C] mb-1">
-                              {event.title}
-                            </h3>
-                            <p className="text-sm text-[#6F7287]">
-                              {formatDate(event.date)} • {event.location}
-                            </p>
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-8 h-8 text-[#F05537] animate-spin" />
+                  </div>
+                ) : recentEvents.length > 0 ? (
+                  <div className="space-y-4">
+                    {recentEvents.map((event) => (
+                      <div
+                        key={event.id}
+                        className="flex gap-4 p-4 bg-[#F8F7FA] rounded-lg"
+                      >
+                        <img
+                          src={event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
+                          alt={event.title}
+                          className="w-20 h-20 rounded-lg object-cover"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="font-semibold text-[#1E0A3C] mb-1">
+                                {event.title}
+                              </h3>
+                              <p className="text-sm text-[#6F7287]">
+                                {formatDate(event.start_date)} • {event.location}
+                              </p>
+                            </div>
+                            <span className={`px-3 py-1 rounded-full text-sm ${
+                              event.status === 'published' 
+                                ? 'bg-green-100 text-green-700' 
+                                : 'bg-yellow-100 text-yellow-700'
+                            }`}>
+                              {event.status === 'published' ? 'Active' : 'Draft'}
+                            </span>
                           </div>
-                          <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">
-                            Active
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-6 mt-3">
-                          <div className="flex items-center gap-2 text-sm">
-                            <Ticket className="w-4 h-4 text-[#6F7287]" />
-                            <span className="text-[#39364F] font-medium">{event.ticketsSold}</span>
-                            <span className="text-[#6F7287]">/ {event.totalTickets} sold</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm">
-                            <DollarSign className="w-4 h-4 text-[#6F7287]" />
-                            <span className="text-[#F05537] font-medium">{formatCurrency(event.revenue)}</span>
+                          <div className="flex items-center gap-6 mt-3">
+                            <div className="flex items-center gap-2 text-sm">
+                              <Ticket className="w-4 h-4 text-[#6F7287]" />
+                              <span className="text-[#39364F] font-medium">{event.tickets_sold || 0}</span>
+                              <span className="text-[#6F7287]">sold</span>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-[#6F7287] mb-4">No events yet. Create your first event!</p>
+                    <Link to="/organizer/create-event">
+                      <Button className="bg-[#F05537] hover:bg-[#D94E32]">
+                        <PlusCircle className="w-4 h-4 mr-2" />
+                        Create Event
+                      </Button>
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Recent Activity */}
+            {/* Quick Actions */}
             <div className="bg-white rounded-xl shadow-sm">
               <div className="p-6 border-b border-[#E6E5E8]">
-                <h2 className="text-lg font-semibold text-[#1E0A3C]">Recent Activity</h2>
+                <h2 className="text-lg font-semibold text-[#1E0A3C]">Quick Actions</h2>
               </div>
               <div className="p-6">
-                <div className="space-y-4">
-                  {recentActivity.map((item, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between py-3 border-b border-[#E6E5E8] last:border-0"
-                    >
-                      <div>
-                        <p className="font-medium text-[#39364F]">{item.action}</p>
-                        <p className="text-sm text-[#6F7287]">{item.event} • {item.time}</p>
-                      </div>
-                      {item.amount && (
-                        <span className="font-semibold text-[#F05537]">{item.amount}</span>
-                      )}
-                    </div>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Link to="/organizer/create-event">
+                    <Button variant="outline" className="w-full justify-start">
+                      <PlusCircle className="w-4 h-4 mr-2" />
+                      Create New Event
+                    </Button>
+                  </Link>
+                  <Link to="/organizer/my-events">
+                    <Button variant="outline" className="w-full justify-start">
+                      <Calendar className="w-4 h-4 mr-2" />
+                      Manage Events
+                    </Button>
+                  </Link>
+                  <Link to="/organizer/settings">
+                    <Button variant="outline" className="w-full justify-start">
+                      <Settings className="w-4 h-4 mr-2" />
+                      Organizer Settings
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </div>

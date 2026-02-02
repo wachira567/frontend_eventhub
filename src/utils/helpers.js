@@ -149,6 +149,13 @@ export const isValidKenyanPhone = (phone) => {
   return /^(2547\d{8}|07\d{8}|\+2547\d{8})$/.test(cleaned);
 };
 
+// Validate email address
+export const isValidEmail = (email) => {
+  if (!email) return false;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
 // Get category color
 export const getCategoryColor = (categoryId) => {
   const colors = {

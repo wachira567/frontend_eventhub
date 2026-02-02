@@ -1,53 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Heart, Calendar, MapPin, ChevronLeft, Search, X, Ticket } from 'lucide-react';
+import { Heart, Calendar, MapPin, ChevronLeft, Search, X, Ticket, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { formatDate, formatCurrency } from '../../utils/helpers';
-
-// Mock data
-const mockSavedEvents = [
-  {
-    id: 3,
-    title: 'Nairobi Food Festival: Taste of East Africa',
-    date: '2026-02-25T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    price: 1500,
-    image: '/images/events/event-3.jpg',
-    category: 'Food & Drink',
-    organizer: 'Foodies Kenya',
-  },
-  {
-    id: 4,
-    title: 'Sunset Yoga & Meditation Retreat',
-    date: '2026-02-18T17:30:00',
-    location: 'Karura Forest, Nairobi',
-    price: 1000,
-    image: '/images/events/event-4.jpg',
-    category: 'Hobbies',
-    organizer: 'Wellness Hub',
-  },
-  {
-    id: 9,
-    title: 'Afrobeat Music Festival 2026',
-    date: '2026-03-15T16:00:00',
-    location: 'Mombasa Beach, Mombasa',
-    price: 3500,
-    image: '/images/events/event-9.jpg',
-    category: 'Music',
-    organizer: 'Mombasa Events',
-  },
-  {
-    id: 11,
-    title: 'Wine Tasting Experience',
-    date: '2026-03-05T18:00:00',
-    location: 'Tamarind Tree Hotel, Nairobi',
-    price: 4500,
-    image: '/images/events/event-11.jpg',
-    category: 'Food & Drink',
-    organizer: 'Wine Society',
-  },
-];
+import { API_BASE_URL } from '../../utils/constants';
 
 const sidebarItems = [
   { to: '/attendee', icon: Ticket, label: 'Overview', active: false },
@@ -56,12 +13,70 @@ const sidebarItems = [
 ];
 
 const SavedEvents = () => {
-  const { user } = useSelector((state) => state.auth);
-  const [savedEvents, setSavedEvents] = useState(mockSavedEvents);
+  const { user, token } = useSelector((state) => state.auth);
+  const [savedEvents, setSavedEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [removingId, setRemovingId] = useState(null);
 
-  const removeSaved = (id) => {
-    setSavedEvents(savedEvents.filter((event) => event.id !== id));
+  useEffect(() => {
+    const fetchSavedEvents = async () => {
+      if (!token) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch(`${API_BASE_URL}/events/saved`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch saved events');
+        }
+
+        const data = await response.json();
+        setSavedEvents(data.events || []);
+      } catch (err) {
+        console.error('Error fetching saved events:', err);
+        setError('Failed to load your saved events. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSavedEvents();
+  }, [token]);
+
+  const removeSaved = async (eventId) => {
+    if (!token) return;
+
+    try {
+      setRemovingId(eventId);
+
+      const response = await fetch(`${API_BASE_URL}/events/${eventId}/save`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to remove saved event');
+      }
+
+      // Remove from local state
+      setSavedEvents(savedEvents.filter((event) => event.id !== eventId));
+    } catch (err) {
+      console.error('Error removing saved event:', err);
+      alert('Failed to remove event. Please try again.');
+    } finally {
+      setRemovingId(null);
+    }
   };
 
   const filteredEvents = savedEvents.filter(
@@ -70,6 +85,17 @@ const SavedEvents = () => {
       event.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
       event.category.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center">
+        <div className="flex items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#F05537]" />
+          <span className="text-[#6F7287]">Loading your saved events...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8F7FA]">
@@ -140,6 +166,13 @@ const SavedEvents = () => {
                     />
                   </div>
                 </div>
+
+                {/* Error Message */}
+                {error && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 mt-4">
+                    {error}
+                  </div>
+                )}
               </div>
 
               {/* Events Grid */}
@@ -154,15 +187,20 @@ const SavedEvents = () => {
                         {/* Image */}
                         <div className="relative h-48">
                           <img
-                            src={event.image}
+                            src={event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
                             alt={event.title}
                             className="w-full h-full object-cover"
                           />
                           <button
                             onClick={() => removeSaved(event.id)}
-                            className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-red-50 transition-colors"
+                            disabled={removingId === event.id}
+                            className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-red-50 transition-colors disabled:opacity-50"
                           >
-                            <X className="w-4 h-4 text-red-500" />
+                            {removingId === event.id ? (
+                              <Loader2 className="w-4 h-4 text-red-500 animate-spin" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
                           </button>
                           <div className="absolute bottom-3 left-3">
                             <span className="px-3 py-1 bg-white/90 rounded-full text-sm font-medium text-[#39364F]">
@@ -179,7 +217,7 @@ const SavedEvents = () => {
                           <div className="space-y-1 text-sm text-[#6F7287] mb-4">
                             <p className="flex items-center gap-2">
                               <Calendar className="w-4 h-4" />
-                              {formatDate(event.date)}
+                              {formatDate(event.start_date)}
                             </p>
                             <p className="flex items-center gap-2">
                               <MapPin className="w-4 h-4" />
@@ -210,13 +248,17 @@ const SavedEvents = () => {
                       No saved events
                     </h3>
                     <p className="text-[#6F7287] mb-4">
-                      Events you save will appear here for quick access.
+                      {searchQuery 
+                        ? "No events match your search. Try a different search term."
+                        : "Events you save will appear here for quick access."}
                     </p>
-                    <Link to="/events">
-                      <Button className="bg-[#F05537] hover:bg-[#D94E32]">
-                        Discover Events
-                      </Button>
-                    </Link>
+                    {!searchQuery && (
+                      <Link to="/events">
+                        <Button className="bg-[#F05537] hover:bg-[#D94E32]">
+                          Discover Events
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>

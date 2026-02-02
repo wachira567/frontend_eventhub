@@ -1,10 +1,23 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+// Helper to safely parse JSON from localStorage
+const getUserFromStorage = () => {
+  try {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
+  } catch {
+    return null;
+  }
+};
+
+const token = localStorage.getItem('token');
+const user = getUserFromStorage();
+
 const initialState = {
-  user: null,
-  token: localStorage.getItem('token') || null,
-  isAuthenticated: false,
-  role: null, // 'admin', 'organizer', 'attendee'
+  user: user,
+  token: token,
+  isAuthenticated: !!token && !!user, // Only authenticated if both token and user exist
+  role: user?.role || null,
   loading: false,
   error: null,
 };
@@ -23,7 +36,9 @@ const authSlice = createSlice({
       state.user = action.payload.user;
       state.token = action.payload.token;
       state.role = action.payload.user.role;
+      // Persist to localStorage
       localStorage.setItem('token', action.payload.token);
+      localStorage.setItem('user', JSON.stringify(action.payload.user));
     },
     loginFailure: (state, action) => {
       state.loading = false;
@@ -34,13 +49,28 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       state.role = null;
+      // Clear localStorage
       localStorage.removeItem('token');
+      localStorage.removeItem('user');
     },
     updateUser: (state, action) => {
       state.user = { ...state.user, ...action.payload };
+      // Update localStorage with merged user data
+      localStorage.setItem('user', JSON.stringify(state.user));
     },
     clearError: (state) => {
       state.error = null;
+    },
+    // Action to restore auth state (useful after page refresh)
+    restoreAuth: (state) => {
+      const storedToken = localStorage.getItem('token');
+      const storedUser = getUserFromStorage();
+      if (storedToken && storedUser) {
+        state.token = storedToken;
+        state.user = storedUser;
+        state.isAuthenticated = true;
+        state.role = storedUser.role;
+      }
     },
   },
 });
@@ -52,6 +82,7 @@ export const {
   logout,
   updateUser,
   clearError,
+  restoreAuth,
 } = authSlice.actions;
 
 export default authSlice.reducer;

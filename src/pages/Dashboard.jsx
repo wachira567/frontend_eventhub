@@ -27,7 +27,7 @@ const myTickets = [
     ticketType: 'Regular',
     quantity: 2,
     totalPrice: 5000,
-    image: '/images/events/event-1.jpg',
+    image: 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg',
     status: 'upcoming',
   },
   {
@@ -38,7 +38,7 @@ const myTickets = [
     ticketType: 'VIP',
     quantity: 1,
     totalPrice: 8000,
-    image: '/images/events/event-2.jpg',
+    image: 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-2_sdkgcm.jpg',
     status: 'past',
   },
 ];
@@ -50,7 +50,7 @@ const savedEvents = [
     date: '2026-02-25T12:00:00',
     location: 'Uhuru Gardens, Nairobi',
     price: 1500,
-    image: '/images/events/event-3.jpg',
+    image: 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062127/event-3_g7dion.jpg',
   },
   {
     id: 4,
@@ -58,7 +58,7 @@ const savedEvents = [
     date: '2026-02-18T17:30:00',
     location: 'Karura Forest, Nairobi',
     price: 1000,
-    image: '/images/events/event-4.jpg',
+    image: 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-4_fpa1yh.jpg',
   },
 ];
 
@@ -72,7 +72,7 @@ const myEvents = [
     totalTickets: 100,
     revenue: 255000,
     status: 'active',
-    image: '/images/events/event-7.jpg',
+    image: 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062125/event-7_w5nira.jpg',
   },
 ];
 

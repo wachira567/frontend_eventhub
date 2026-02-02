@@ -1,43 +1,124 @@
+import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import { Ticket, Heart, User, Settings, ChevronRight, Calendar, MapPin } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Ticket, Heart, User, Settings, ChevronRight, Calendar, MapPin, Loader2 } from 'lucide-react';
 import { formatDate, formatCurrency } from '../../utils/helpers';
-
-// Mock data
-const recentTickets = [
-  {
-    id: 1,
-    eventTitle: 'Soulful Jazz Night: Live Saxophone Performance',
-    date: '2026-02-15T19:00:00',
-    location: 'Carnivore Restaurant, Nairobi',
-    ticketType: 'Regular',
-    quantity: 2,
-    totalPrice: 5000,
-    image: '/images/events/event-1.jpg',
-    status: 'upcoming',
-  },
-];
-
-const savedEvents = [
-  {
-    id: 3,
-    title: 'Nairobi Food Festival: Taste of East Africa',
-    date: '2026-02-25T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    price: 1500,
-    image: '/images/events/event-3.jpg',
-  },
-];
+import { API_BASE_URL } from '../../utils/constants';
+import { Button } from '../../components/ui/button';
 
 const sidebarItems = [
-  { to: '/attendee', icon: User, label: 'Overview', active: true },
-  { to: '/attendee/tickets', icon: Ticket, label: 'My Tickets', active: false },
-  { to: '/attendee/saved', icon: Heart, label: 'Saved Events', active: false },
-  { to: '/attendee/settings', icon: Settings, label: 'Settings', active: false },
+  { to: '/attendee', icon: User, label: 'Overview' },
+  { to: '/attendee/tickets', icon: Ticket, label: 'My Tickets' },
+  { to: '/attendee/saved', icon: Heart, label: 'Saved Events' },
+  { to: '/attendee/settings', icon: Settings, label: 'Settings' },
 ];
 
 const AttendeeDashboard = () => {
-  const { user } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const { user, token } = useSelector((state) => state.auth);
+  const [tickets, setTickets] = useState([]);
+  const [savedEvents, setSavedEvents] = useState([]);
+  const [stats, setStats] = useState({
+    upcoming: 0,
+    past: 0,
+    saved: 0,
+    totalSpent: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      if (!token) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Fetch user's tickets
+        const ticketsRes = await fetch(`${API_BASE_URL}/tickets/my-tickets`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        let ticketsData = [];
+        if (ticketsRes.ok) {
+          const ticketsJson = await ticketsRes.json();
+          ticketsData = ticketsJson.tickets || [];
+          setTickets(ticketsData);
+        }
+
+        // Fetch saved events
+        const savedRes = await fetch(`${API_BASE_URL}/events/saved`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        let savedData = [];
+        if (savedRes.ok) {
+          const savedJson = await savedRes.json();
+          savedData = savedJson.events || [];
+          setSavedEvents(savedData);
+        }
+
+        // Calculate stats
+        const now = new Date();
+        const upcomingTickets = ticketsData.filter(t => {
+          const eventDate = t.event ? new Date(t.event.start_date) : null;
+          return eventDate && eventDate >= now && t.payment_status === 'completed';
+        });
+
+        const pastTickets = ticketsData.filter(t => {
+          const eventDate = t.event ? new Date(t.event.start_date) : null;
+          return eventDate && eventDate < now && t.payment_status === 'completed';
+        });
+
+        const totalSpent = ticketsData
+          .filter(t => t.payment_status === 'completed')
+          .reduce((sum, t) => sum + (t.total_price || 0), 0);
+
+        setStats({
+          upcoming: upcomingTickets.length,
+          past: pastTickets.length,
+          saved: savedData.length,
+          totalSpent,
+        });
+
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+        setError('Failed to load dashboard data. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, [token]);
+
+  // Get recent upcoming tickets (first 3)
+  const recentTickets = tickets
+    .filter(t => {
+      const eventDate = t.event ? new Date(t.event.start_date) : null;
+      return eventDate && eventDate >= new Date() && t.payment_status === 'completed';
+    })
+    .sort((a, b) => new Date(a.event?.start_date) - new Date(b.event?.start_date))
+    .slice(0, 3);
+
+  // Get recent saved events (first 2)
+  const recentSavedEvents = savedEvents.slice(0, 2);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center">
+        <div className="flex items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#F05537]" />
+          <span className="text-[#6F7287]">Loading your dashboard...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8F7FA]">
@@ -69,7 +150,7 @@ const AttendeeDashboard = () => {
                     key={item.to}
                     to={item.to}
                     className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                      item.active
+                      location.pathname === item.to
                         ? 'bg-[#F05537]/10 text-[#F05537]'
                         : 'text-[#6F7287] hover:bg-[#F8F7FA]'
                     }`}
@@ -84,6 +165,13 @@ const AttendeeDashboard = () => {
 
           {/* Main Content */}
           <div className="flex-1 space-y-6">
+            {/* Error Message */}
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700">
+                {error}
+              </div>
+            )}
+
             {/* Welcome Banner */}
             <div className="bg-gradient-to-r from-[#1E0A3C] to-[#39364F] rounded-xl p-6 text-white">
               <h1 className="text-2xl font-bold mb-2">
@@ -98,19 +186,19 @@ const AttendeeDashboard = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-white rounded-xl p-4 shadow-sm">
                 <p className="text-sm text-[#6F7287]">Upcoming Events</p>
-                <p className="text-2xl font-bold text-[#1E0A3C]">3</p>
+                <p className="text-2xl font-bold text-[#1E0A3C]">{stats.upcoming}</p>
               </div>
               <div className="bg-white rounded-xl p-4 shadow-sm">
                 <p className="text-sm text-[#6F7287]">Past Events</p>
-                <p className="text-2xl font-bold text-[#1E0A3C]">12</p>
+                <p className="text-2xl font-bold text-[#1E0A3C]">{stats.past}</p>
               </div>
               <div className="bg-white rounded-xl p-4 shadow-sm">
                 <p className="text-sm text-[#6F7287]">Saved Events</p>
-                <p className="text-2xl font-bold text-[#F05537]">5</p>
+                <p className="text-2xl font-bold text-[#F05537]">{stats.saved}</p>
               </div>
               <div className="bg-white rounded-xl p-4 shadow-sm">
                 <p className="text-sm text-[#6F7287]">Total Spent</p>
-                <p className="text-2xl font-bold text-[#1E0A3C]">KES 45K</p>
+                <p className="text-2xl font-bold text-[#1E0A3C]">{formatCurrency(stats.totalSpent)}</p>
               </div>
             </div>
 
@@ -134,26 +222,26 @@ const AttendeeDashboard = () => {
                         className="flex gap-4 p-4 bg-[#F8F7FA] rounded-lg"
                       >
                         <img
-                          src={ticket.image}
-                          alt={ticket.eventTitle}
+                          src={ticket.event?.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
+                          alt={ticket.event?.title || 'Event'}
                           className="w-20 h-20 rounded-lg object-cover"
                         />
                         <div className="flex-1">
                           <h3 className="font-semibold text-[#1E0A3C] mb-1">
-                            {ticket.eventTitle}
+                            {ticket.event?.title || 'Event'}
                           </h3>
                           <div className="flex items-center gap-4 text-sm text-[#6F7287]">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-4 h-4" />
-                              {formatDate(ticket.date)}
+                              {formatDate(ticket.event?.start_date)}
                             </span>
                             <span className="flex items-center gap-1">
                               <MapPin className="w-4 h-4" />
-                              {ticket.location}
+                              {ticket.event?.location}
                             </span>
                           </div>
                           <p className="text-sm text-[#6F7287] mt-1">
-                            {ticket.quantity} x {ticket.ticketType} • {formatCurrency(ticket.totalPrice)}
+                            {ticket.quantity} x {ticket.ticket_type_name || 'Ticket'} • {formatCurrency(ticket.total_price)}
                           </p>
                         </div>
                       </div>
@@ -161,12 +249,15 @@ const AttendeeDashboard = () => {
                   </div>
                 ) : (
                   <div className="text-center py-8">
-                    <p className="text-[#6F7287]">No upcoming tickets</p>
-                    <Link
-                      to="/events"
-                      className="text-[#F05537] hover:text-[#D94E32] font-medium mt-2 inline-block"
-                    >
-                      Browse Events
+                    <div className="w-16 h-16 bg-[#F8F7FA] rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Ticket className="w-8 h-8 text-[#A9A8B3]" />
+                    </div>
+                    <p className="text-[#6F7287] mb-2">No tickets yet</p>
+                    <p className="text-sm text-[#A9A8B3] mb-4">Events you purchase tickets for will appear here</p>
+                    <Link to="/events">
+                      <Button className="bg-[#F05537] hover:bg-[#D94E32]">
+                        Browse Events
+                      </Button>
                     </Link>
                   </div>
                 )}
@@ -185,38 +276,54 @@ const AttendeeDashboard = () => {
                 </Link>
               </div>
               <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {savedEvents.map((event) => (
-                    <div
-                      key={event.id}
-                      className="flex gap-4 p-4 border border-[#E6E5E8] rounded-lg hover:border-[#F05537] transition-colors"
-                    >
-                      <img
-                        src={event.image}
-                        alt={event.title}
-                        className="w-24 h-24 rounded-lg object-cover"
-                      />
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-[#1E0A3C] mb-1 line-clamp-1">
-                          {event.title}
-                        </h3>
-                        <div className="text-sm text-[#6F7287] space-y-1">
-                          <p className="flex items-center gap-1">
-                            <Calendar className="w-4 h-4" />
-                            {formatDate(event.date)}
-                          </p>
-                          <p className="flex items-center gap-1">
-                            <MapPin className="w-4 h-4" />
-                            {event.location}
+                {recentSavedEvents.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {recentSavedEvents.map((event) => (
+                      <Link
+                        key={event.id}
+                        to={`/events/${event.id}`}
+                        className="flex gap-4 p-4 border border-[#E6E5E8] rounded-lg hover:border-[#F05537] transition-colors"
+                      >
+                        <img
+                          src={event.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
+                          alt={event.title}
+                          className="w-24 h-24 rounded-lg object-cover"
+                        />
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-[#1E0A3C] mb-1 line-clamp-1">
+                            {event.title}
+                          </h3>
+                          <div className="text-sm text-[#6F7287] space-y-1">
+                            <p className="flex items-center gap-1">
+                              <Calendar className="w-4 h-4" />
+                              {formatDate(event.start_date)}
+                            </p>
+                            <p className="flex items-center gap-1">
+                              <MapPin className="w-4 h-4" />
+                              {event.location}
+                            </p>
+                          </div>
+                          <p className="font-semibold text-[#F05537] mt-2">
+                            {formatCurrency(event.price)}
                           </p>
                         </div>
-                        <p className="font-semibold text-[#F05537] mt-2">
-                          {formatCurrency(event.price)}
-                        </p>
-                      </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 bg-[#F8F7FA] rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Heart className="w-8 h-8 text-[#A9A8B3]" />
                     </div>
-                  ))}
-                </div>
+                    <p className="text-[#6F7287] mb-2">No saved events</p>
+                    <p className="text-sm text-[#A9A8B3] mb-4">Events you save will appear here for quick access</p>
+                    <Link to="/events">
+                      <Button className="bg-[#F05537] hover:bg-[#D94E32]">
+                        Discover Events
+                      </Button>
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
           </div>

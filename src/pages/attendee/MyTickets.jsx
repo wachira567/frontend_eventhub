@@ -1,69 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Ticket, Calendar, MapPin, Clock, Download, Eye, ChevronLeft, Search, Filter } from 'lucide-react';
+import { Ticket, Calendar, MapPin, Clock, Download, Eye, ChevronLeft, Search, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { formatDate, formatTime, formatCurrency } from '../../utils/helpers';
-
-// Mock data
-const mockTickets = [
-  {
-    id: 1,
-    eventTitle: 'Soulful Jazz Night: Live Saxophone Performance',
-    date: '2026-02-15T19:00:00',
-    location: 'Carnivore Restaurant, Nairobi',
-    address: 'Langata Road, Nairobi',
-    ticketType: 'Regular',
-    quantity: 2,
-    totalPrice: 5000,
-    image: '/images/events/event-1.jpg',
-    status: 'upcoming',
-    ticketNumber: 'EVH-2026-001',
-    seatNumber: 'Table 5',
-  },
-  {
-    id: 2,
-    eventTitle: 'Tech Summit 2026: Future of AI in Africa',
-    date: '2026-02-20T09:00:00',
-    location: 'Sarit Centre, Nairobi',
-    address: 'Westlands, Nairobi',
-    ticketType: 'VIP',
-    quantity: 1,
-    totalPrice: 8000,
-    image: '/images/events/event-2.jpg',
-    status: 'upcoming',
-    ticketNumber: 'EVH-2026-002',
-    seatNumber: 'Front Row',
-  },
-  {
-    id: 3,
-    eventTitle: 'Nairobi Food Festival: Taste of East Africa',
-    date: '2025-12-10T12:00:00',
-    location: 'Uhuru Gardens, Nairobi',
-    address: 'Uhuru Highway, Nairobi',
-    ticketType: 'Regular',
-    quantity: 3,
-    totalPrice: 4500,
-    image: '/images/events/event-3.jpg',
-    status: 'past',
-    ticketNumber: 'EVH-2025-089',
-    seatNumber: 'General Admission',
-  },
-  {
-    id: 4,
-    eventTitle: 'Business Networking Mixer',
-    date: '2025-11-15T18:00:00',
-    location: 'Villa Rosa Kempinski, Nairobi',
-    address: 'Westlands, Nairobi',
-    ticketType: 'Early Bird',
-    quantity: 1,
-    totalPrice: 2500,
-    image: '/images/events/event-7.jpg',
-    status: 'past',
-    ticketNumber: 'EVH-2025-045',
-    seatNumber: 'VIP Section',
-  },
-];
+import { API_BASE_URL } from '../../utils/constants';
 
 const sidebarItems = [
   { to: '/attendee', icon: Ticket, label: 'Overview', active: false },
@@ -72,16 +13,104 @@ const sidebarItems = [
 ];
 
 const MyTickets = () => {
-  const { user } = useSelector((state) => state.auth);
+  const { user, token } = useSelector((state) => state.auth);
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
+  const [downloadingId, setDownloadingId] = useState(null);
 
-  const filteredTickets = mockTickets.filter(
-    (ticket) =>
-      ticket.status === activeTab &&
-      (ticket.eventTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ticket.location.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  useEffect(() => {
+    const fetchTickets = async () => {
+      if (!token) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch(`${API_BASE_URL}/tickets/my-tickets`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch tickets');
+        }
+
+        const data = await response.json();
+        setTickets(data.tickets || []);
+      } catch (err) {
+        console.error('Error fetching tickets:', err);
+        setError('Failed to load your tickets. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTickets();
+  }, [token]);
+
+  const handleDownload = async (ticketId) => {
+    if (!token) return;
+
+    try {
+      setDownloadingId(ticketId);
+      const response = await fetch(`${API_BASE_URL}/tickets/download/${ticketId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to download ticket');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `EventHub_Ticket_${ticketId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error('Error downloading ticket:', err);
+      alert('Failed to download ticket. Please try again.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  // Filter tickets by status and search query
+  const now = new Date();
+  const filteredTickets = tickets.filter((ticket) => {
+    const eventDate = ticket.event ? new Date(ticket.event.start_date) : null;
+    // Check payment_status - handle both string and enum object formats
+    const isPaid = ticket.payment_status === 'completed' || ticket.payment_status === 'COMPLETED';
+    const isUpcoming = eventDate && eventDate >= now && isPaid;
+    const isPast = eventDate && eventDate < now && isPaid;
+
+    const matchesTab = activeTab === 'upcoming' ? isUpcoming : isPast;
+    const matchesSearch = searchQuery === '' || 
+      (ticket.event?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+       ticket.event?.location?.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    return matchesTab && matchesSearch;
+  });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FA] flex items-center justify-center">
+        <div className="flex items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#F05537]" />
+          <span className="text-[#6F7287]">Loading your tickets...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8F7FA]">
@@ -136,6 +165,13 @@ const MyTickets = () => {
               <div className="p-6 border-b border-[#E6E5E8]">
                 <h1 className="text-2xl font-bold text-[#1E0A3C] mb-4">My Tickets</h1>
 
+                {/* Error Message */}
+                {error && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 mb-4">
+                    {error}
+                  </div>
+                )}
+
                 {/* Tabs and Search */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex gap-2">
@@ -181,7 +217,7 @@ const MyTickets = () => {
                       <div
                         key={ticket.id}
                         className={`border rounded-xl overflow-hidden ${
-                          ticket.status === 'upcoming'
+                          activeTab === 'upcoming'
                             ? 'border-[#E6E5E8]'
                             : 'border-[#E6E5E8] opacity-70'
                         }`}
@@ -190,8 +226,8 @@ const MyTickets = () => {
                           {/* Event Image */}
                           <div className="md:w-48 h-48 md:h-auto flex-shrink-0">
                             <img
-                              src={ticket.image}
-                              alt={ticket.eventTitle}
+                              src={ticket.event?.image_url || 'https://res.cloudinary.com/dtbe44muv/image/upload/v1770062126/event-1_ivv30i.jpg'}
+                              alt={ticket.event?.title || 'Event'}
                               className="w-full h-full object-cover"
                             />
                           </div>
@@ -201,28 +237,28 @@ const MyTickets = () => {
                             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                               <div>
                                 <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">
-                                  {ticket.eventTitle}
+                                  {ticket.event?.title || 'Event'}
                                 </h3>
                                 <div className="space-y-2 text-sm text-[#6F7287]">
                                   <p className="flex items-center gap-2">
                                     <Calendar className="w-4 h-4" />
-                                    {formatDate(ticket.date)}
+                                    {formatDate(ticket.event?.start_date)}
                                   </p>
                                   <p className="flex items-center gap-2">
                                     <Clock className="w-4 h-4" />
-                                    {formatTime(ticket.date)}
+                                    {formatTime(ticket.event?.start_date)}
                                   </p>
                                   <p className="flex items-center gap-2">
                                     <MapPin className="w-4 h-4" />
-                                    {ticket.location}
+                                    {ticket.event?.location}
                                   </p>
                                 </div>
                               </div>
 
                               <div className="text-right">
-                                <p className="text-sm text-[#6F7287]">Ticket #{ticket.ticketNumber}</p>
+                                <p className="text-sm text-[#6F7287]">Ticket #{ticket.ticket_number}</p>
                                 <p className="font-semibold text-[#F05537] mt-1">
-                                  {formatCurrency(ticket.totalPrice)}
+                                  {formatCurrency(ticket.total_price)}
                                 </p>
                               </div>
                             </div>
@@ -230,27 +266,29 @@ const MyTickets = () => {
                             <div className="mt-4 pt-4 border-t border-[#E6E5E8] flex flex-wrap items-center justify-between gap-4">
                               <div className="flex gap-4 text-sm">
                                 <span className="text-[#6F7287]">
-                                  <span className="font-medium text-[#39364F]">{ticket.quantity}</span> x {ticket.ticketType}
-                                </span>
-                                <span className="text-[#6F7287]">
-                                  Seat: <span className="font-medium text-[#39364F]">{ticket.seatNumber}</span>
+                                  <span className="font-medium text-[#39364F]">{ticket.quantity}</span> x {ticket.ticket_type_name || 'Ticket'}
                                 </span>
                               </div>
 
                               <div className="flex gap-3">
-                                {ticket.status === 'upcoming' && (
+                                {activeTab === 'upcoming' && (
                                   <>
-                                    <Button variant="outline" size="sm">
-                                      <Eye className="w-4 h-4 mr-2" />
-                                      View
-                                    </Button>
-                                    <Button variant="outline" size="sm">
-                                      <Download className="w-4 h-4 mr-2" />
-                                      Download
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm"
+                                      onClick={() => handleDownload(ticket.id)}
+                                      disabled={downloadingId === ticket.id}
+                                    >
+                                      {downloadingId === ticket.id ? (
+                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      ) : (
+                                        <Download className="w-4 h-4 mr-2" />
+                                      )}
+                                      Download Ticket
                                     </Button>
                                   </>
                                 )}
-                                {ticket.status === 'past' && (
+                                {activeTab === 'past' && (
                                   <Button variant="outline" size="sm">
                                     Leave Review
                                   </Button>
@@ -268,7 +306,7 @@ const MyTickets = () => {
                       <Ticket className="w-8 h-8 text-[#A9A8B3]" />
                     </div>
                     <h3 className="text-lg font-semibold text-[#1E0A3C] mb-2">
-                      No {activeTab} tickets
+                      {activeTab === 'upcoming' ? 'No upcoming tickets' : 'No past events'}
                     </h3>
                     <p className="text-[#6F7287] mb-4">
                       {activeTab === 'upcoming'

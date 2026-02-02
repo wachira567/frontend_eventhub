@@ -29,7 +29,7 @@ const CTASection = () => {
               <span className="text-[#F05537]">amazing event?</span>
             </h2>
             <p className="text-lg text-white/80 mb-8">
-              Join thousands of event organizers who trust EventTickr to sell tickets, 
+              Join thousands of event organizers who trust EventHub to sell tickets, 
               manage attendees, and grow their events. From small meetups to large concerts, 
               we have got you covered.
             </p>
